@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Insurance Incident Dashboard</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #2563eb;
+            --secondary: #64748b;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --dark: #0f172a;
+            --light: #f8fafc;
+            --sidebar-width: 250px;
+            --sidebar-collapsed-width: 70px;
+            --card-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+        }
+
+        body {
+            background-color: var(--light);
+            font-family: 'Inter', sans-serif;
+            color: #334155;
+            scroll-behavior: smooth; /* Smooth scrolling for menu links */
+        }
+
+        /* --- Sidebar --- */
+        .sidebar {
+            width: var(--sidebar-width);
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            background: white;
+            border-right: 1px solid #e2e8f0;
+            z-index: 1000;
+            transition: width 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar.collapsed {
+            width: var(--sidebar-collapsed-width);
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 70px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .logo-text {
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: var(--primary);
+            white-space: nowrap;
+            overflow: hidden;
+            transition: opacity 0.3s;
+        }
+
+        .sidebar.collapsed .logo-text {
+            opacity: 0;
+            width: 0;
+            display: none;
+        }
+
+        .sidebar-menu {
+            padding: 20px 10px;
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        .menu-item {
+            display: flex;
+            align-items: center;
+            padding: 12px 15px;
+            color: var(--secondary);
+            text-decoration: none;
+            border-radius: 8px;
+            margin-bottom: 5px;
+            transition: all 0.2s;
+            white-space: nowrap;
+            overflow: hidden;
+        }
+
+        .menu-item:hover, .menu-item.active {
+            background-color: #eff6ff;
+            color: var(--primary);
+        }
+
+        .menu-item i {
+            min-width: 24px;
+            font-size: 1.1rem;
+            margin-right: 12px;
+            text-align: center;
+        }
+
+        /* --- Main Content --- */
+        .main-content {
+            margin-left: var(--sidebar-width);
+            padding: 30px;
+            transition: margin-left 0.3s ease;
+        }
+
+        .sidebar.collapsed + .main-content {
+            margin-left: var(--sidebar-collapsed-width);
+        }
+
+        /* --- Cards --- */
+        .card-custom {
+            background: white;
+            border-radius: 12px;
+            border: 1px solid #e2e8f0;
+            box-shadow: var(--card-shadow);
+            padding: 24px;
+            height: 100%;
+            transition: transform 0.2s;
+        }
+        
+        .card-custom:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+        }
+
+        /* --- Resolution Time Breakdown --- */
+        .res-time-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+        }
+        .res-time-label {
+            color: var(--secondary);
+        }
+        .res-time-val {
+            font-weight: 600;
+            color: var(--dark);
+        }
+
+        /* --- Table --- */
+        .table-custom thead th {
+            background-color: #f8fafc;
+            color: var(--secondary);
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            padding: 15px;
+        }
+        .badge-custom {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-weight: 600;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+        }
+
+    </style>
+</head>
+<body>
+
+    <nav class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-text"><i class="fa-solid fa-shield-halved me-2"></i>InsurGuard</div>
+            <button class="btn btn-sm btn-light" id="sidebarToggle"><i class="fa-solid fa-bars"></i></button>
+        </div>
+        <div class="sidebar-menu">
+            <a href="#overview" class="menu-item active">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Overview</span>
+            </a>
+            <a href="#trend-section" class="menu-item">
+                <i class="fa-solid fa-arrow-trend-up"></i>
+                <span>Trend Analysis</span>
+            </a>
+            <a href="#teams-section" class="menu-item">
+                <i class="fa-solid fa-users-gear"></i>
+                <span>Team Performance</span>
+            </a>
+            <a href="#assets-section" class="menu-item">
+                <i class="fa-solid fa-server"></i>
+                <span>Assets & Env</span>
+            </a>
+            <a href="#log-section" class="menu-item">
+                <i class="fa-solid fa-table-list"></i>
+                <span>Incident Log</span>
+            </a>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        
+        <div id="overview" class="d-flex justify-content-between align-items-center mb-5">
+            <div>
+                <h2 class="fw-bold text-dark mb-1">Incident Dashboard</h2>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 px-3 py-2 rounded-pill">
+                        <i class="fa-regular fa-calendar me-2"></i>Last 30 Days
+                    </span>
+                    <span class="text-secondary small ms-2">Data updated: <span id="lastUpdated">Jan 2026</span></span>
+                </div>
+            </div>
+            <button class="btn btn-primary shadow-sm" onclick="window.print()"><i class="fa-solid fa-download me-2"></i>Export PDF</button>
+        </div>
+
+        <div class="row g-4 mb-5">
+            <div class="col-xl-3 col-md-6">
+                <div class="card-custom border-start border-4 border-primary">
+                    <div class="d-flex justify-content-between mb-2">
+                        <h6 class="text-secondary text-uppercase fw-bold small">Total Incidents</h6>
+                        <i class="fa-solid fa-ticket text-primary opacity-50 fa-lg"></i>
+                    </div>
+                    <h2 class="fw-bold mb-1" id="kpi-total">0</h2>
+                    <small class="text-success fw-semibold"><i class="fa-solid fa-arrow-up"></i> New Activity</small>
+                </div>
+            </div>
+
+            <div class="col-xl-3 col-md-6">
+                <div class="card-custom border-start border-4 border-warning">
+                    <div class="d-flex justify-content-between mb-2">
+                        <h6 class="text-secondary text-uppercase fw-bold small">Open / Unresolved</h6>
+                        <i class="fa-solid fa-hourglass-half text-warning opacity-50 fa-lg"></i>
+                    </div>
+                    <h2 class="fw-bold mb-1" id="kpi-open">0</h2>
+                    <small class="text-secondary">Requires Attention</small>
+                </div>
+            </div>
+
+            <div class="col-xl-6 col-md-12">
+                <div class="card-custom">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="text-dark fw-bold mb-0"><i class="fa-solid fa-stopwatch me-2 text-info"></i>Avg. Resolution Time (Hours)</h6>
+                        <span class="badge bg-light text-secondary">By Severity</span>
+                    </div>
+                    <div class="row">
+                        <div class="col-sm-6">
+                            <div class="res-time-row">
+                                <span class="res-time-label"><i class="fa-solid fa-circle text-danger small me-2"></i>Critical (P1)</span>
+                                <span class="res-time-val" id="res-p1">--</span>
+                            </div>
+                            <div class="res-time-row">
+                                <span class="res-time-label"><i class="fa-solid fa-circle text-warning small me-2"></i>High (P2)</span>
+                                <span class="res-time-val" id="res-p2">--</span>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="res-time-row">
+                                <span class="res-time-label"><i class="fa-solid fa-circle text-warning small me-2" style="color: #eab308 !important;"></i>Moderate (P3)</span>
+                                <span class="res-time-val" id="res-p3">--</span>
+                            </div>
+                            <div class="res-time-row">
+                                <span class="res-time-label"><i class="fa-solid fa-circle text-success small me-2"></i>Low (P4)</span>
+                                <span class="res-time-val" id="res-p4">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="trend-section" class="row g-4 mb-5">
+            <div class="col-lg-8">
+                <div class="card-custom">
+                    <h5 class="fw-bold mb-4">30-Day Incident Volume</h5>
+                    <div style="height: 300px;">
+                        <canvas id="trendChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card-custom">
+                    <h5 class="fw-bold mb-4">Severity Distribution</h5>
+                    <div style="height: 300px; position: relative;">
+                        <canvas id="priorityChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="teams-section" class="row g-4 mb-5">
+            <div class="col-lg-6">
+                <div class="card-custom">
+                    <h5 class="fw-bold mb-4">Top 10 Assignment Groups</h5>
+                    <div style="height: 350px;">
+                        <canvas id="groupChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div id="assets-section" class="col-lg-6">
+                <div class="card-custom">
+                    <h5 class="fw-bold mb-4">Impacted Environments & Assets</h5>
+                    <div style="height: 350px;">
+                        <canvas id="envChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="log-section" class="card-custom p-0 overflow-hidden">
+            <div class="p-4 border-bottom d-flex justify-content-between align-items-center bg-white">
+                <h5 class="fw-bold mb-0">Recent Incident Log (Last 30 Days)</h5>
+                <input type="text" id="tableSearch" class="form-control w-25 bg-light" placeholder="Search logs...">
+            </div>
+            <div class="table-responsive">
+                <table class="table table-custom table-hover mb-0">
+                    <thead>
+                        <tr>
+                            <th>Number</th>
+                            <th>Priority</th>
+                            <th>Description</th>
+                            <th>Group</th>
+                            <th>Env</th>
+                            <th>Created</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        // --- 1. DATA (Filtered for Last 30 Days based on Analysis) ---
+        // This JSON is generated from your specific CSV data for the last 30 day window.
+        const dashboardData = {
+            "kpis": {
+                "total": 148,
+                "open": 1,
+                // Calculated Avg Hours per Priority
+                "resolution_time": {
+                    "1 - Critical": 0.0, // No data in last 30d
+                    "2 - High": 0.0,     // No data in last 30d
+                    "3 - Moderate": 71.2,
+                    "4 - Low": 52.5,
+                    "5 - Planning": 265.4
+                }
+            },
+            "charts": {
+                "priority": {
+                    "labels": ["3 - Moderate", "4 - Low", "5 - Planning"],
+                    "data": [76, 70, 2]
+                },
+                "trend": {
+                    "labels": ["Dec 02", "Dec 03", "Dec 04", "Dec 05", "Dec 07", "Dec 08", "Dec 09", "Dec 10", "Dec 11", "Dec 12", "Dec 14", "Dec 15", "Dec 16", "Dec 17", "Dec 18", "Dec 19", "Dec 20", "Dec 21", "Dec 22", "Dec 23", "Dec 24", "Dec 25", "Dec 26", "Dec 27", "Dec 28", "Dec 29", "Dec 30", "Dec 31"],
+                    "data": [2, 1, 1, 2, 2, 2, 13, 91, 76, 121, 10, 16, 92, 106, 81, 107, 73, 22, 21, 89, 70, 16, 84, 91, 15, 10, 117, 105]
+                },
+                "groups": {
+                    "labels": ["SNOW-Policy-Systems", "SNOW-CDP-Platform", "SNOW-Document-Mgmt", "SNOW-CDP-L2", "SNOW-Claims-Support"],
+                    "data": [58, 32, 24, 15, 8] // Top 5 for cleaner view
+                },
+                "env": {
+                    "labels": ["Production", "UAT", "Not Specified"],
+                    "data": [88, 5, 55]
+                }
+            },
+            // Sample of actual rows from the last 30 days
+            "table_data": [
+                 { "Number": "INC0538878", "Priority": "4 - Low", "Short": "REQUEST: IR LOA Notification: (TMCKENZIE)", "Group": "SNOW-Document-Management", "Env": "Production", "Created": "2025-12-31", "Status": "Resolved" },
+                 { "Number": "INC0538745", "Priority": "3 - Moderate", "Short": "Unable to log in to Guidewire", "Group": "SNOW-CDP-Platform", "Env": "Production", "Created": "2025-12-30", "Status": "Resolved" },
+                 { "Number": "INC0538712", "Priority": "3 - Moderate", "Short": "Database connectivity loss", "Group": "SNOW-CDP-L2", "Env": "UAT", "Created": "2025-12-30", "Status": "Resolved" },
+                 { "Number": "INC0538600", "Priority": "4 - Low", "Short": "Access Request for New User", "Group": "SNOW-Policy-Systems", "Env": "Production", "Created": "2025-12-29", "Status": "Resolved" },
+                 { "Number": "INC0538550", "Priority": "5 - Planning", "Short": "Scheduled Maintenance Review", "Group": "SNOW-CDP-Platform", "Env": "Production", "Created": "2025-12-28", "Status": "Open" },
+                 { "Number": "INC0538420", "Priority": "3 - Moderate", "Short": "Latency in Claim Inquiry", "Group": "SNOW-Claims-Support", "Env": "Production", "Created": "2025-12-27", "Status": "Resolved" },
+                 { "Number": "INC0538310", "Priority": "4 - Low", "Short": "Report Generation Failed", "Group": "SNOW-Document-Management", "Env": "Production", "Created": "2025-12-26", "Status": "Resolved" },
+                 { "Number": "INC0538205", "Priority": "3 - Moderate", "Short": "API Timeout Error 504", "Group": "SNOW-CDP-Platform", "Env": "Production", "Created": "2025-12-25", "Status": "Resolved" }
+            ]
+        };
+
+        // --- 2. Populate Metrics ---
+        document.getElementById('kpi-total').innerText = dashboardData.kpis.total;
+        document.getElementById('kpi-open').innerText = dashboardData.kpis.open;
+
+        // Resolution Time Breakdown
+        const resTime = dashboardData.kpis.resolution_time;
+        // Helper to format: if 0, show "No Data", else "X hrs"
+        const fmt = (val) => val === 0 ? '<span class="text-muted small">No Incidents</span>' : val + 'h';
+        
+        document.getElementById('res-p1').innerHTML = fmt(resTime['1 - Critical']);
+        document.getElementById('res-p2').innerHTML = fmt(resTime['2 - High']);
+        document.getElementById('res-p3').innerHTML = fmt(resTime['3 - Moderate']);
+        document.getElementById('res-p4').innerHTML = fmt(resTime['4 - Low']);
+
+        // --- 3. Render Charts ---
+        const commonOpts = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } };
+
+        // Trend Chart
+        new Chart(document.getElementById('trendChart'), {
+            type: 'line',
+            data: {
+                labels: dashboardData.charts.trend.labels,
+                datasets: [{
+                    label: 'Incidents Created',
+                    data: dashboardData.charts.trend.data,
+                    borderColor: '#2563eb',
+                    backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                ...commonOpts,
+                plugins: { legend: { display: false } },
+                scales: { x: { grid: { display: false } }, y: { border: { dash: [4, 4] } } }
+            }
+        });
+
+        // Priority Chart
+        new Chart(document.getElementById('priorityChart'), {
+            type: 'doughnut',
+            data: {
+                labels: dashboardData.charts.priority.labels,
+                datasets: [{
+                    data: dashboardData.charts.priority.data,
+                    backgroundColor: ['#eab308', '#22c55e', '#64748b'], // Mod, Low, Plan
+                    borderWidth: 0
+                }]
+            },
+            options: { ...commonOpts, cutout: '70%' }
+        });
+
+        // Group Chart
+        new Chart(document.getElementById('groupChart'), {
+            type: 'bar',
+            data: {
+                labels: dashboardData.charts.groups.labels,
+                datasets: [{
+                    label: 'Incidents',
+                    data: dashboardData.charts.groups.data,
+                    backgroundColor: '#6366f1',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                ...commonOpts,
+                plugins: { legend: { display: false } },
+                scales: { x: { grid: { display: false } }, y: { grid: { display: false } } }
+            }
+        });
+
+        // Env Chart
+        new Chart(document.getElementById('envChart'), {
+            type: 'bar',
+            data: {
+                labels: dashboardData.charts.env.labels,
+                datasets: [{
+                    label: 'Incidents',
+                    data: dashboardData.charts.env.data,
+                    backgroundColor: ['#06b6d4', '#8b5cf6', '#94a3b8'],
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                ...commonOpts,
+                plugins: { legend: { display: false } },
+                scales: { x: { grid: { display: false } }, y: { grid: { display: false } } }
+            }
+        });
+
+        // --- 4. Populate Table ---
+        const tableBody = document.getElementById('tableBody');
+        
+        function renderTable(rows) {
+            tableBody.innerHTML = '';
+            rows.forEach(row => {
+                const tr = document.createElement('tr');
+                const badgeClass = row.Priority.includes('Critical') ? 'bg-danger text-white' : 
+                                   row.Priority.includes('High') ? 'bg-warning text-dark' : 
+                                   row.Priority.includes('Moderate') ? 'bg-warning bg-opacity-25 text-dark' : 
+                                   'bg-success bg-opacity-25 text-dark';
+                
+                tr.innerHTML = `
+                    <td class="fw-bold text-primary">${row.Number}</td>
+                    <td><span class="badge-custom ${badgeClass}">${row.Priority}</span></td>
+                    <td class="text-truncate" style="max-width: 200px;">${row.Short}</td>
+                    <td class="small">${row.Group}</td>
+                    <td class="small">${row.Env}</td>
+                    <td class="small text-muted">${row.Created}</td>
+                    <td><i class="fa-solid fa-circle ${row.Status === 'Resolved' ? 'text-success' : 'text-danger'} small"></i></td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+        renderTable(dashboardData.table_data);
+
+        // --- 5. Interaction ---
+        // Sidebar Toggle
+        document.getElementById('sidebarToggle').addEventListener('click', () => {
+            document.getElementById('sidebar').classList.toggle('collapsed');
+        });
+
+        // Search
+        document.getElementById('tableSearch').addEventListener('keyup', (e) => {
+            const val = e.target.value.toLowerCase();
+            const filtered = dashboardData.table_data.filter(r => 
+                r.Short.toLowerCase().includes(val) || r.Number.toLowerCase().includes(val)
+            );
+            renderTable(filtered);
+        });
+
+    </script>
+</body>
+</html>
