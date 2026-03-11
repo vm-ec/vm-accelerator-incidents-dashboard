@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Incident Analysis</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --secondary: #64748b;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --dark: #1e293b;
+            --light: #f8fafc;
+            --sidebar-width: 250px;
+            --sidebar-collapsed-width: 70px;
+            --card-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.05);
+        }
+
+        body {
+            background-color: var(--light);
+            font-family: 'Inter', sans-serif;
+            color: #334155;
+            scroll-behavior: smooth;
+        }
+
+        /* --- Sidebar --- */
+        .sidebar {
+            width: var(--sidebar-width);
+            height: 100vh;
+            position: fixed;
+            top: 0;
+            left: 0;
+            background: white;
+            border-right: 1px solid #e2e8f0;
+            z-index: 1000;
+            transition: width 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar.collapsed { width: var(--sidebar-collapsed-width); }
+
+        .sidebar-header {
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 70px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .logo-text { font-weight: 700; font-size: 1.2rem; color: var(--primary); white-space: nowrap; overflow: hidden; transition: opacity 0.3s; }
+        .sidebar.collapsed .logo-text { opacity: 0; width: 0; display: none; }
+
+        .sidebar-menu { padding: 20px 10px; flex-grow: 1; overflow-y: auto; }
+        .menu-item {
+            display: flex; align-items: center; padding: 12px 15px; color: var(--secondary);
+            text-decoration: none; border-radius: 8px; margin-bottom: 5px; transition: all 0.2s; white-space: nowrap; overflow: hidden;
+        }
+        .menu-item:hover, .menu-item.active { background-color: #e0e7ff; color: var(--primary); font-weight: 500;}
+        .menu-item i { min-width: 24px; font-size: 1.1rem; margin-right: 12px; text-align: center; }
+
+        /* --- Main Content --- */
+        .main-content { margin-left: var(--sidebar-width); padding: 30px; transition: margin-left 0.3s ease; }
+        .sidebar.collapsed + .main-content { margin-left: var(--sidebar-collapsed-width); }
+
+        /* --- Cards --- */
+        .card-custom {
+            background: white; border-radius: 12px; border: 1px solid #e2e8f0;
+            box-shadow: var(--card-shadow); padding: 24px; height: 100%; transition: transform 0.2s;
+        }
+        .card-custom:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1); }
+
+        /* --- Data Uploader & Slider --- */
+        .controls-container {
+            background: white; border-radius: 12px; padding: 20px; border: 1px solid #e2e8f0;
+            box-shadow: var(--card-shadow); margin-bottom: 30px;
+        }
+        
+        input[type=range] {
+            -webkit-appearance: none; width: 100%; background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 20px; width: 20px; border-radius: 50%;
+            background: var(--primary); cursor: pointer; margin-top: -8px; box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%; height: 6px; cursor: pointer; background: #e2e8f0; border-radius: 3px;
+        }
+
+        /* --- Resolution Time Breakdown --- */
+        .res-time-row { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 0.9rem; }
+        .res-time-label { color: var(--secondary); }
+        .res-time-val { font-weight: 600; color: var(--dark); }
+
+        /* --- Table --- */
+        .table-custom thead th { background-color: #f8fafc; color: var(--secondary); font-weight: 600; font-size: 0.85rem; text-transform: uppercase; padding: 15px; }
+        .badge-custom { padding: 5px 10px; border-radius: 20px; font-weight: 600; font-size: 0.7rem; text-transform: uppercase; }
+
+        #loadingOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.9); z-index: 2000; display: none;
+            justify-content: center; align-items: center; flex-direction: column;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loadingOverlay">
+        <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status"></div>
+        <h4 class="mt-3 fw-bold text-dark">Processing Huge Data...</h4>
+        <p class="text-secondary">Parsing CSV and calculating initial metrics.</p>
+    </div>
+
+    <nav class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo-text"><i class="fa-solid fa-chart-line me-2"></i>InciView Pro</div>
+            <button class="btn btn-sm btn-light" id="sidebarToggle"><i class="fa-solid fa-bars"></i></button>
+        </div>
+        <div class="sidebar-menu">
+            <a href="#overview" class="menu-item active"><i class="fa-solid fa-chart-pie"></i><span>Overview</span></a>
+            <a href="#trend-section" class="menu-item"><i class="fa-solid fa-arrow-trend-up"></i><span>Trends & Analysis</span></a>
+            <a href="#teams-section" class="menu-item"><i class="fa-solid fa-users-gear"></i><span>Team Performance</span></a>
+            <a href="#log-section" class="menu-item"><i class="fa-solid fa-table-list"></i><span>Incident Log</span></a>
+        </div>
+    </nav>
+
+    <main class="main-content">
+        
+        <div id="overview" class="d-flex justify-content-between align-items-center mb-4">
+            <div>
+                <h2 class="fw-bold text-dark mb-1">Dynamic Incident Dashboard</h2>
+                <p class="text-secondary mb-0">Upload your CSV to view real-time interactive insights.</p>
+            </div>
+            <button class="btn btn-outline-secondary shadow-sm" onclick="window.print()"><i class="fa-solid fa-download me-2"></i>Export PDF</button>
+        </div>
+
+        <div class="controls-container row align-items-center">
+            <div class="col-md-4 border-end">
+                <label class="form-label fw-bold small text-uppercase text-secondary">1. Load Data Source</label>
+                <input class="form-control form-control-sm" type="file" id="csvFileInput" accept=".csv">
+                <small class="text-muted d-block mt-1"><i class="fa-solid fa-circle-info me-1"></i>Select your 'INC Report Cleaned' CSV file.</small>
+            </div>
+            <div class="col-md-8 ps-md-4">
+                <label class="form-label fw-bold small text-uppercase text-secondary d-flex justify-content-between">
+                    <span>2. Dynamic Time Range (Filter)</span>
+                    <span id="dateRangeDisplay" class="text-primary">-- to --</span>
+                </label>
+                <div class="d-flex align-items-center gap-3">
+                    <span class="text-muted small">1 Day</span>
+                    <input type="range" class="form-range flex-grow-1" id="timeSlider" min="1" max="365" value="30" disabled>
+                    <span class="text-muted small">1 Year</span>
+                </div>
+                <div class="text-center mt-2">
+                    <span id="sliderValLabel" class="badge bg-primary rounded-pill fs-6 px-4 py-2 opacity-50">Select Data First</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-4 mb-5">
+            <div class="col-xl-3 col-md-6">
+                <div class="card-custom border-start border-4 border-primary">
+                    <div class="d-flex justify-content-between mb-2">
+                        <h6 class="text-secondary text-uppercase fw-bold small">Incidents in Range</h6>
+                        <i class="fa-solid fa-ticket text-primary opacity-50 fa-lg"></i>
+                    </div>
+                    <h2 class="fw-bold mb-1" id="kpi-total">--</h2>
+                    <small class="text-muted">Based on slider selection</small>
+                </div>
+            </div>
+            <div class="col-xl-3 col-md-6">
+                <div class="card-custom border-start border-4 border-warning">
+                    <div class="d-flex justify-content-between mb-2">
+                        <h6 class="text-secondary text-uppercase fw-bold small">Open / Unresolved</h6>
+                        <i class="fa-solid fa-hourglass-half text-warning opacity-50 fa-lg"></i>
+                    </div>
+                    <h2 class="fw-bold mb-1" id="kpi-open">--</h2>
+                    <small class="text-secondary">Needs attention</small>
+                </div>
+            </div>
+            <div class="col-xl-6 col-md-12">
+                <div class="card-custom">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h6 class="text-dark fw-bold mb-0"><i class="fa-solid fa-stopwatch me-2 text-info"></i>Avg Resolution Time (Hours)</h6>
+                        <span class="badge bg-light text-secondary">By Severity</span>
+                    </div>
+                    <div class="row">
+                        <div class="col-sm-6">
+                            <div class="res-time-row"><span class="res-time-label"><i class="fa-solid fa-circle text-danger small me-2"></i>Critical (P1)</span><span class="res-time-val" id="res-p1">--</span></div>
+                            <div class="res-time-row"><span class="res-time-label"><i class="fa-solid fa-circle text-warning small me-2" style="color:#f97316!important;"></i>High (P2)</span><span class="res-time-val" id="res-p2">--</span></div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="res-time-row"><span class="res-time-label"><i class="fa-solid fa-circle text-warning small me-2" style="color: #eab308!important;"></i>Moderate (P3)</span><span class="res-time-val" id="res-p3">--</span></div>
+                            <div class="res-time-row"><span class="res-time-label"><i class="fa-solid fa-circle text-success small me-2"></i>Low (P4)</span><span class="res-time-val" id="res-p4">--</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="trend-section" class="row g-4 mb-5">
+            <div class="col-lg-8">
+                <div class="card-custom">
+                    <h5 class="fw-bold mb-4">Volume Trend (Selected Range)</h5>
+                    <div style="height: 300px;"><canvas id="trendChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card-custom">
+                    <h5 class="fw-bold mb-4">Severity Breakdown</h5>
+                    <div style="height: 300px; position: relative;"><canvas id="priorityChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="teams-section" class="row g-4 mb-5">
+            <div class="col-lg-6">
+                <div class="card-custom">
+                    <h5 class="fw-bold mb-4">Top Assignment Groups</h5>
+                    <div style="height: 350px;"><canvas id="groupChart"></canvas></div>
+                </div>
+            </div>
+            <div class="col-lg-6">
+                <div class="card-custom">
+                    <h5 class="fw-bold mb-4">Impacted Environments</h5>
+                    <div style="height: 350px;"><canvas id="envChart"></canvas></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="log-section" class="card-custom p-0 overflow-hidden">
+            <div class="p-4 border-bottom d-flex justify-content-between align-items-center bg-white">
+                <h5 class="fw-bold mb-0">Filtered Incident Log</h5>
+                <input type="text" id="tableSearch" class="form-control w-25 bg-light" placeholder="Search logs...">
+            </div>
+            <div class="table-responsive" style="max-height: 500px; overflow-y: auto;">
+                <table class="table table-custom table-hover mb-0">
+                    <thead style="position: sticky; top: 0; z-index: 1;">
+                        <tr>
+                            <th>Number</th>
+                            <th>Priority</th>
+                            <th>Description</th>
+                            <th>Group</th>
+                            <th>Env</th>
+                            <th>Created Date</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                        <tr><td colspan="7" class="text-center py-4 text-muted">Please upload data to view logs.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <script>
+        // Global variables for State Management
+        let allData = [];
+        let filteredData = [];
+        let maxGlobalDate = null;
+        let charts = {};
+
+        // Sidebar Toggle
+        document.getElementById('sidebarToggle').addEventListener('click', () => {
+            document.getElementById('sidebar').classList.toggle('collapsed');
+        });
+
+        // Initialize Chart.js instances (Empty at first)
+        const commonOptions = { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } };
+        
+        charts.trend = new Chart(document.getElementById('trendChart'), { type: 'line', data: { labels: [], datasets: [] }, options: { ...commonOptions, plugins: {legend: {display:false}}, scales: { x:{grid:{display:false}}, y:{border:{dash:[4,4]}} } } });
+        charts.priority = new Chart(document.getElementById('priorityChart'), { type: 'doughnut', data: { labels: [], datasets: [] }, options: { ...commonOptions, cutout: '70%' } });
+        charts.groups = new Chart(document.getElementById('groupChart'), { type: 'bar', data: { labels: [], datasets: [] }, options: { ...commonOptions, plugins: {legend:{display:false}}, scales:{x:{grid:{display:false}},y:{grid:{display:false}}} } });
+        charts.env = new Chart(document.getElementById('envChart'), { type: 'bar', data: { labels: [], datasets: [] }, options: { indexAxis: 'y', ...commonOptions, plugins: {legend:{display:false}}, scales:{x:{grid:{display:false}},y:{grid:{display:false}}} } });
+
+        // --- 1. CSV Upload & Parsing ---
+        document.getElementById('csvFileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            document.getElementById('loadingOverlay').style.display = 'flex';
+
+            Papa.parse(file, {
+                header: true,
+                skipEmptyLines: true,
+                complete: function(results) {
+                    processRawData(results.data);
+                }
+            });
+        });
+
+        function processRawData(data) {
+            allData = [];
+            let latestTime = 0;
+
+            data.forEach(row => {
+                // Ensure required fields exist based on provided headers
+                if(!row.Number || !row.Created) return; 
+
+                const createdDate = new Date(row.Created);
+                const resolvedDate = row.Resolved ? new Date(row.Resolved) : null;
+                
+                // Track max date globally
+                if(createdDate.getTime() > latestTime) latestTime = createdDate.getTime();
+
+                // Calculate resolution hours
+                let resHours = null;
+                if(resolvedDate) {
+                    resHours = (resolvedDate - createdDate) / (1000 * 60 * 60);
+                }
+
+                allData.push({
+                    Number: row.Number,
+                    Priority: row.Priority || 'Unknown',
+                    Created: createdDate,
+                    Resolved: resolvedDate,
+                    ResHours: resHours,
+                    Group: row['Assignment group'] || 'Unassigned',
+                    Env: row['Impacted Environment'] || 'Not Specified',
+                    Description: row['Short description'] || '',
+                    Status: resolvedDate ? 'Resolved' : 'Open'
+                });
+            });
+
+            maxGlobalDate = new Date(latestTime);
+            
+            // Enable and Setup Slider
+            const slider = document.getElementById('timeSlider');
+            slider.disabled = false;
+            document.getElementById('sliderValLabel').classList.remove('opacity-50');
+            
+            document.getElementById('loadingOverlay').style.display = 'none';
+            
+            // Trigger initial render (Default to 30 days or max available)
+            triggerDataUpdate(slider.value);
+        }
+
+        // --- 2. Slider Interaction ---
+        document.getElementById('timeSlider').addEventListener('input', function(e) {
+            const days = parseInt(e.target.value);
+            triggerDataUpdate(days);
+        });
+
+        function triggerDataUpdate(days) {
+            // Update Labels
+            const label = days === 1 ? 'Last 24 Hours' : `Last ${days} Days`;
+            document.getElementById('sliderValLabel').innerText = label;
+
+            // Calculate cutoff date
+            const cutoffDate = new Date(maxGlobalDate.getTime() - (days * 24 * 60 * 60 * 1000));
+            
+            // Display Date Range
+            const fmt = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            document.getElementById('dateRangeDisplay').innerText = `${fmt(cutoffDate)} - ${fmt(maxGlobalDate)}`;
+
+            // Filter Data
+            filteredData = allData.filter(row => row.Created >= cutoffDate);
+            
+            updateDashboard();
+        }
+
+        // --- 3. Compute Metrics and Update UI ---
+        function updateDashboard() {
+            // KPIs
+            const total = filteredData.length;
+            const open = filteredData.filter(d => d.Status === 'Open').length;
+            document.getElementById('kpi-total').innerText = total.toLocaleString();
+            document.getElementById('kpi-open').innerText = open.toLocaleString();
+
+            // Resolution Times by Priority
+            const resTimes = { '1': {sum: 0, cnt: 0}, '2': {sum: 0, cnt: 0}, '3': {sum: 0, cnt: 0}, '4': {sum: 0, cnt: 0} };
+            
+            filteredData.forEach(d => {
+                if(d.ResHours !== null) {
+                    // Extract number from priority string (e.g., "1 - Critical" -> "1")
+                    const pLevel = d.Priority.charAt(0);
+                    if(resTimes[pLevel]) {
+                        resTimes[pLevel].sum += d.ResHours;
+                        resTimes[pLevel].cnt += 1;
+                    }
+                }
+            });
+
+            const getAvg = (level) => resTimes[level].cnt > 0 ? (resTimes[level].sum / resTimes[level].cnt).toFixed(1) + 'h' : '<span class="text-muted small">N/A</span>';
+            document.getElementById('res-p1').innerHTML = getAvg('1');
+            document.getElementById('res-p2').innerHTML = getAvg('2');
+            document.getElementById('res-p3').innerHTML = getAvg('3');
+            document.getElementById('res-p4').innerHTML = getAvg('4');
+
+            // --- Aggregate Chart Data ---
+            let priorities = {}, trends = {}, groups = {}, envs = {};
+
+            filteredData.forEach(d => {
+                // Priority
+                priorities[d.Priority] = (priorities[d.Priority] || 0) + 1;
+                // Group
+                groups[d.Group] = (groups[d.Group] || 0) + 1;
+                // Env
+                envs[d.Env] = (envs[d.Env] || 0) + 1;
+                
+                // Trend (Group by Date string)
+                const dateStr = d.Created.toISOString().split('T')[0];
+                trends[dateStr] = (trends[dateStr] || 0) + 1;
+            });
+
+            // Update Chart: Priority
+            const pColors = { '1': '#ef4444', '2': '#f97316', '3': '#eab308', '4': '#22c55e', '5': '#64748b' };
+            const pLabels = Object.keys(priorities).sort();
+            charts.priority.data.labels = pLabels;
+            charts.priority.data.datasets = [{
+                data: pLabels.map(l => priorities[l]),
+                backgroundColor: pLabels.map(l => pColors[l.charAt(0)] || '#cbd5e1'),
+                borderWidth: 0
+            }];
+            charts.priority.update();
+
+            // Update Chart: Trend (Sort by date)
+            const sortedDates = Object.keys(trends).sort();
+            charts.trend.data.labels = sortedDates;
+            charts.trend.data.datasets = [{
+                label: 'Volume', data: sortedDates.map(d => trends[d]),
+                borderColor: '#4f46e5', backgroundColor: 'rgba(79, 70, 229, 0.1)', fill: true, tension: 0.3
+            }];
+            charts.trend.update();
+
+            // Update Chart: Groups (Top 10)
+            const sortedGroups = Object.keys(groups).sort((a,b) => groups[b] - groups[a]).slice(0, 10);
+            charts.groups.data.labels = sortedGroups;
+            charts.groups.data.datasets = [{
+                label: 'Incidents', data: sortedGroups.map(g => groups[g]),
+                backgroundColor: '#6366f1', borderRadius: 4
+            }];
+            charts.groups.update();
+
+            // Update Chart: Environments
+            const sortedEnvs = Object.keys(envs).sort((a,b) => envs[b] - envs[a]).slice(0, 8);
+            charts.env.data.labels = sortedEnvs;
+            charts.env.data.datasets = [{
+                label: 'Incidents', data: sortedEnvs.map(e => envs[e]),
+                backgroundColor: ['#06b6d4', '#8b5cf6', '#ec4899', '#94a3b8'], borderRadius: 4
+            }];
+            charts.env.update();
+
+            // Render Table (Top 100 recent)
+            renderTable(filteredData.sort((a,b) => b.Created - a.Created).slice(0, 100));
+        }
+
+        // --- 4. Table Rendering & Search ---
+        const tableBody = document.getElementById('tableBody');
+        function renderTable(rows) {
+            tableBody.innerHTML = '';
+            if(rows.length === 0) {
+                tableBody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">No incidents found in this time range.</td></tr>`;
+                return;
+            }
+            rows.forEach(row => {
+                const tr = document.createElement('tr');
+                const pLevel = row.Priority.charAt(0);
+                const badgeClass = pLevel === '1' ? 'bg-danger text-white' : 
+                                   pLevel === '2' ? 'bg-warning text-dark' : 
+                                   pLevel === '3' ? 'bg-warning bg-opacity-25 text-dark' : 'bg-success bg-opacity-25 text-dark';
+                
+                tr.innerHTML = `
+                    <td class="fw-bold text-primary">${row.Number}</td>
+                    <td><span class="badge-custom ${badgeClass}">${row.Priority}</span></td>
+                    <td class="text-truncate" style="max-width: 250px;" title="${row.Description}">${row.Description}</td>
+                    <td class="small">${row.Group}</td>
+                    <td class="small">${row.Env}</td>
+                    <td class="small text-muted">${row.Created.toLocaleString()}</td>
+                    <td><i class="fa-solid fa-circle ${row.Status === 'Resolved' ? 'text-success' : 'text-danger'} small"></i></td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // Search Filter for Table
+        document.getElementById('tableSearch').addEventListener('keyup', (e) => {
+            const val = e.target.value.toLowerCase();
+            // Search inside the currently filtered dataset
+            const searchResults = filteredData
+                .filter(r => r.Description.toLowerCase().includes(val) || r.Number.toLowerCase().includes(val) || r.Group.toLowerCase().includes(val))
+                .sort((a,b) => b.Created - a.Created).slice(0, 100);
+            renderTable(searchResults);
+        });
+
+    </script>
+</body>
+</html>
